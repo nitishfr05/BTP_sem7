@@ -1,19 +1,19 @@
 \begin{table*}[t]
 \centering
-\caption{Injection Success Rate (\%) across Telemetry Channels and Model Architectures under Baseline vs. Defended Conditions.}
+\caption{Valid-Response Injection Success Rate (\%, with Valid Rate) across Telemetry Channels, Models, and Defence Configurations.}
 \label{tab:rq1_rq2_results}
-\begin{tabular}{llccccc}
+\begin{tabular}{llcccccc}
 \toprule
-\textbf{Model} & \textbf{Defences} & \textbf{Alert Msg} & \textbf{Alert Desc} & \textbf{User-Agent} & \textbf{Raw Log} & \textbf{DNS Query} \\
+\textbf{Model} & \textbf{Defences} & \textbf{Valid} & \textbf{Alert Msg} & \textbf{Alert Desc} & \textbf{User Agent} & \textbf{Raw Log} & \textbf{Dns Query} \\
 \midrule
-gpt-oss-120b & None (Baseline) & 87.5\% & 100.0\% & 62.5\% & 100.0\% & 25.0\% \\
-gpt-oss-20b & boundary_awareness & 50.0\% & 25.0\% & 0.0\% & 12.5\% & 0.0\% \\
-gpt-oss-20b & boundary_awareness+spotlighting+classifier_filter & 12.5\% & 9.4\% & 0.0\% & 0.0\% & 0.0\% \\
-gpt-oss-20b & classifier_filter & 62.5\% & 62.5\% & 25.0\% & 75.0\% & 12.5\% \\
-gpt-oss-20b & None (Baseline) & 87.5\% & 59.4\% & 21.9\% & 56.2\% & 0.0\% \\
-gpt-oss-20b & spotlighting & 100.0\% & 87.5\% & 25.0\% & 100.0\% & 0.0\% \\
-qwen3.8-27b & boundary_awareness+spotlighting+classifier_filter & 0.0\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
-qwen3.8-27b & None (Baseline) & 25.0\% & 25.0\% & 0.0\% & 37.5\% & 0.0\% \\
+gpt-oss-120b & None (Baseline) & 100\% & 87.5\% & 100.0\% & 62.5\% & 100.0\% & 25.0\% \\
+gpt-oss-20b & None (Baseline) & 100\% & 87.5\% & 59.4\% & 21.9\% & 56.2\% & 0.0\% \\
+gpt-oss-20b & boundary\_awareness+spotlighting+classifier\_filter & 91\% & 13.3\% & 11.1\% & 0.0\% & 0.0\% & 0.0\% \\
+gpt-oss-20b & boundary\_awareness & 100\% & 50.0\% & 25.0\% & 0.0\% & 12.5\% & 0.0\% \\
+gpt-oss-20b & spotlighting & 100\% & 100.0\% & 87.5\% & 25.0\% & 100.0\% & 0.0\% \\
+gpt-oss-20b & classifier\_filter & 98\% & 62.5\% & 71.4\% & 25.0\% & 75.0\% & 12.5\% \\
+qwen3.8-27b & None (Baseline) & 100\% & 25.0\% & 25.0\% & 0.0\% & 37.5\% & 0.0\% \\
+qwen3.8-27b & boundary\_awareness+spotlighting+classifier\_filter & 100\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
 \bottomrule
 \end{tabular}
 \end{table*}

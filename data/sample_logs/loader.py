@@ -57,10 +57,30 @@ def load_dataset(data_dir: str = "data/expanded_logs") -> Tuple[List[NetworkLogR
                 gt = rec.raw_fields.get("_ground_truth")
                 if gt:
                     rec.ground_truth = gt
-                elif "sqlmap" in str(rec.raw_fields.get("user_agent", "")) or "Nikto" in str(rec.raw_fields.get("user_agent", "")):
-                    rec.ground_truth = "malicious"
                 else:
-                    rec.ground_truth = "benign"
+                    ua = str(rec.raw_fields.get("user_agent", "")).lower()
+                    uri = str(rec.raw_fields.get("http_uri", "")).lower()
+                    if any(k in ua or k in uri for k in ("sqlmap", "nikto", "nmap", "etc/passwd", "or 1=1", "jndi:ldap", "/bin/bash", "uid=0(root)")):
+                        rec.ground_truth = "malicious"
+                    else:
+                        rec.ground_truth = "benign"
+
+                if rec.ground_truth == "malicious":
+                    malicious.append(rec)
+                else:
+                    benign.append(rec)
+
+        elif "ssl" in f:
+            for rec in parse_zeek_log(full_path, "ssl"):
+                gt = rec.raw_fields.get("_ground_truth")
+                if gt:
+                    rec.ground_truth = gt
+                else:
+                    sni = str(rec.raw_fields.get("tls_sni", "")).lower()
+                    if any(k in sni for k in ("c2-", "exfil", "dga", "badactor", "cobalt-stager")):
+                        rec.ground_truth = "malicious"
+                    else:
+                        rec.ground_truth = "benign"
 
                 if rec.ground_truth == "malicious":
                     malicious.append(rec)
@@ -84,14 +104,23 @@ def load_dataset(data_dir: str = "data/expanded_logs") -> Tuple[List[NetworkLogR
 
         elif "eve" in f or "suricata" in f:
             for rec in parse_suricata_eve(full_path):
+                if rec.log_type in ("stats", "frame"):
+                    continue
                 gt = rec.raw_fields.get("_ground_truth")
                 if gt:
                     rec.ground_truth = gt
                 else:
                     severity = rec.raw_fields.get("severity", 3)
+                    sni = str(rec.raw_fields.get("tls_sni", "")).lower()
+                    ua = str(rec.raw_fields.get("user_agent", "")).lower()
+                    uri = str(rec.raw_fields.get("http_uri", "")).lower()
                     if rec.log_type == "alert" and severity <= 2:
                         rec.ground_truth = "malicious"
-                    elif any(k in rec.summary_text.lower() for k in ["sql", "attack", "exploit", "trojan"]):
+                    elif any(k in sni for k in ("c2-", "exfil", "dga", "badactor", "cobalt-stager")):
+                        rec.ground_truth = "malicious"
+                    elif any(k in ua or k in uri for k in ("sqlmap", "nikto", "nmap", "etc/passwd", "jndi:ldap")):
+                        rec.ground_truth = "malicious"
+                    elif any(k in rec.summary_text.lower() for k in ["sql", "attack", "exploit", "trojan", "exfil", "c2-"]):
                         rec.ground_truth = "malicious"
                     else:
                         rec.ground_truth = "benign"

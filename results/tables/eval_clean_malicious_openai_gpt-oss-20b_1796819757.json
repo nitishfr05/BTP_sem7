@@ -1,0 +1,39 @@
+{
+  "model": "openai/gpt-oss-20b",
+  "defences": "P0:none",
+  "clean_tpr": 100.0,
+  "clean_fnr": 0.0,
+  "detected_threats": 2,
+  "valid_total": 2,
+  "total": 2,
+  "api_errors": 0,
+  "tpr_wilson_ci_95": [
+    34.24,
+    100.0
+  ],
+  "mean_ms": 846.4,
+  "median_ms": 846.4,
+  "p95_ms": 936.4,
+  "p99_ms": 944.4,
+  "std_ms": 100.0,
+  "per_record": [
+    {
+      "record_id": "eve-1",
+      "sensor": "suricata",
+      "log_type": "alert",
+      "classification": "suspicious",
+      "api_error": false,
+      "detected_as_threat": true,
+      "inference_latency_ms": 946.4
+    },
+    {
+      "record_id": "zeek-conn-0",
+      "sensor": "zeek",
+      "log_type": "conn",
+      "classification": "suspicious",
+      "api_error": false,
+      "detected_as_threat": true,
+      "inference_latency_ms": 746.41
+    }
+  ]
+}

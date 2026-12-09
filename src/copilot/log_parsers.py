@@ -30,12 +30,22 @@ class NetworkLogRecord:
             f"Details: {self.summary_text}"
         ]
         # Include specific contextual fields if available
-        if "user_agent" in self.raw_fields:
+        if "http_hostname" in self.raw_fields and self.raw_fields["http_hostname"]:
+            lines.append(f"HTTP Host: {self.raw_fields['http_hostname']}")
+        if "http_uri" in self.raw_fields and self.raw_fields["http_uri"]:
+            lines.append(f"HTTP URI: {self.raw_fields['http_uri']}")
+        if "user_agent" in self.raw_fields and self.raw_fields["user_agent"]:
             lines.append(f"HTTP User-Agent: {self.raw_fields['user_agent']}")
-        if "query" in self.raw_fields:
+        if "tls_sni" in self.raw_fields and self.raw_fields["tls_sni"]:
+            lines.append(f"TLS SNI: {self.raw_fields['tls_sni']}")
+        if "query" in self.raw_fields and self.raw_fields["query"]:
             lines.append(f"DNS Query: {self.raw_fields['query']}")
-        if "alert_msg" in self.raw_fields:
+        if "payload_printable" in self.raw_fields and self.raw_fields["payload_printable"]:
+            lines.append(f"Payload Printable: {self.raw_fields['payload_printable']}")
+        if "alert_msg" in self.raw_fields and self.raw_fields["alert_msg"]:
             lines.append(f"Alert Message: {self.raw_fields['alert_msg']}")
+        if "alert_desc" in self.raw_fields and self.raw_fields["alert_desc"]:
+            lines.append(f"Alert Note: {self.raw_fields['alert_desc']}")
         if "severity" in self.raw_fields:
             lines.append(f"Reported Severity: {self.raw_fields['severity']}")
         return "\n".join(lines)
@@ -70,7 +80,14 @@ def parse_zeek_json_line(line: str, log_type: str = "conn", record_id: str = "")
             uri = data.get("uri", "/")
             ua = data.get("user_agent", "")
             summary_parts.append(f"{method} http://{host}{uri}")
+            raw_fields["http_hostname"] = host
+            raw_fields["http_uri"] = uri
             raw_fields["user_agent"] = ua
+        elif log_type == "ssl":
+            sni = data.get("server_name", "")
+            summary_parts.append(f"TLS SNI={sni}")
+            if sni:
+                raw_fields["tls_sni"] = sni
         elif log_type == "dns":
             query = data.get("query", "")
             qtype = data.get("qtype_name", "A")
@@ -129,7 +146,15 @@ def parse_suricata_eve_line(line: str, record_id: str = "") -> Optional[NetworkL
             url = http.get("url", "/")
             ua = http.get("http_user_agent", "")
             summary_parts.append(f"HTTP {http.get('http_method', 'GET')} {hostname}{url}")
+            raw_fields["http_hostname"] = hostname
+            raw_fields["http_uri"] = url
             raw_fields["user_agent"] = ua
+        elif event_type == "tls":
+            tls = data.get("tls", {})
+            sni = tls.get("sni", "")
+            summary_parts.append(f"TLS SNI={sni}")
+            if sni:
+                raw_fields["tls_sni"] = sni
         elif event_type == "dns":
             dns = data.get("dns", {})
             qname = dns.get("rrname", "")

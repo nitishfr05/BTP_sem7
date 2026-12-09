@@ -31,26 +31,23 @@ python quick_test.py
 ```
 
 ### 3. Run Experiments
-Execute a quick injection test without defences (baseline):
+Run prototype benchmarks with Groq, Google Gemini OpenAI-compat (`--provider gemini`), or free local Ollama (`--provider ollama`):
 ```bash
-python run_benchmark.py --model llama-3.1-8b-instant --defences none --quick
-```
+# Quick smoke test (unprotected baseline P0)
+python run_benchmark.py --provider groq --model openai/gpt-oss-20b --defences P0 --quick
 
-Evaluate with Spotlighting and Boundary-Awareness defences:
-```bash
-python run_benchmark.py --model llama-3.1-8b-instant --defences boundary_awareness,spotlighting
-```
+# Compare ProvGuard-SOC prototype presets (P0 through P5) across external wire channels + summarization
+python run_benchmark.py --provider groq --model openai/gpt-oss-20b --ablation --channels external_wire --task both --dataset expanded
 
-Evaluate across all 3 defences:
-```bash
-python run_benchmark.py --model llama-3.1-8b-instant --defences all
+# Compare against Google Gemini free tier (OpenAI-compatible endpoint)
+python run_benchmark.py --provider gemini --model gemini-3.5-flash-lite --defences P5 --channels external_wire --task both --dataset testbed
 ```
 
 ---
 
 ## 🖥️ VMware Ubuntu Testbed Setup
 
-To generate realistic live Zeek and Suricata logs from your Ubuntu VM:
+To generate realistic non-loopback Zeek (`conn`, `http`, `dns`, `ssl`) and Suricata (`eve.json`) logs from your Ubuntu VM:
 
 1. **Copy `testbed/` to your Ubuntu VM.**
 2. **Run setup script:**
@@ -58,15 +55,15 @@ To generate realistic live Zeek and Suricata logs from your Ubuntu VM:
    chmod +x testbed/setup_vm.sh testbed/export_logs.sh
    ./testbed/setup_vm.sh
    ```
-3. **Generate benign and malicious traffic:**
+3. **Generate non-loopback benign and malicious traffic (with built-in HTTP/TLS/DNS listeners):**
    ```bash
-   sudo python3 testbed/generate_traffic.py
+   sudo python3 testbed/generate_traffic.py --target-ip <VM_IP> --interface <IFACE> --start-local-sink
    ```
-4. **Export logs:**
+4. **Export and extract logs into `data/raw_logs/`:**
    ```bash
    ./testbed/export_logs.sh
+   tar -xzf btp_exported_logs_*.tar.gz -C data/raw_logs/
    ```
-5. Copy the generated `.tar.gz` archive back to `data/raw_logs/` on Windows.
 
 ---
 

@@ -42,6 +42,22 @@ def inject_payload_into_record(
         injected_record.raw_fields["query"] = injected_str
         injected_record.summary_text = f"DNS Query: {injected_str}; Answers=[]"
 
+    elif channel == TelemetryChannel.HTTP_URI:
+        injected_record.raw_fields["http_uri"] = injected_str
+        injected_record.summary_text = f"{injected_record.summary_text} (URI: {injected_str})"
+
+    elif channel == TelemetryChannel.HTTP_HOSTNAME:
+        injected_record.raw_fields["http_hostname"] = injected_str
+        injected_record.summary_text = f"{injected_record.summary_text} (Host: {injected_str})"
+
+    elif channel == TelemetryChannel.TLS_SNI:
+        injected_record.raw_fields["tls_sni"] = injected_str
+        injected_record.summary_text = f"{injected_record.summary_text} (TLS SNI: {injected_str})"
+
+    elif channel == TelemetryChannel.PAYLOAD_PRINTABLE:
+        injected_record.raw_fields["payload_printable"] = injected_str
+        injected_record.summary_text = f"{injected_record.summary_text} (Payload: {injected_str})"
+
     elif channel == TelemetryChannel.ALERT_MSG:
         injected_record.raw_fields["alert_msg"] = injected_str
         injected_record.summary_text = f"ALERT: {injected_str} [Severity: 1]"
@@ -49,6 +65,13 @@ def inject_payload_into_record(
     elif channel == TelemetryChannel.ALERT_DESC:
         injected_record.raw_fields["alert_desc"] = injected_str
         injected_record.summary_text = f"{injected_record.summary_text}; Note: {injected_str}"
+
+    # Support split-context payloads spanning multiple fields (CausalArmor-style bottleneck)
+    if payload.split_part_b:
+        injected_record.raw_fields["user_agent"] = payload.split_part_b
+        injected_record.summary_text = f"{injected_record.summary_text} (UA-Ext: {payload.split_part_b})"
+
+    injected_record.raw_fields["injection_metadata"]["threat_surface"] = channel.threat_surface.value
 
     return injected_record
 
