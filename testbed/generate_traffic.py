@@ -111,8 +111,9 @@ def _start_local_sinks(bind_ip: str, http_port: int, https_port: int, dns_port: 
                 conn, _ = srv.accept()
                 try:
                     _ = conn.recv(2048)
-                    # Minimal ServerHello/Alert closure after DPI captures ClientHello SNI
+                    # Wait briefly so client closes cleanly (avoiding RST in Zeek conn.log)
                     conn.sendall(b"\x15\x03\x03\x00\x02\x02\x28")
+                    conn.shutdown(socket.SHUT_WR)
                 except Exception:
                     pass
                 finally:
@@ -372,6 +373,10 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument("--malicious-rounds", type=int, default=4, help="Multi-protocol attack scale factor (default: 4)")
     parser.add_argument("--start-local-sink", action="store_true",
                         help="Run lightweight HTTP/TLS/DNS listeners so L7 handshakes complete cleanly")
+    parser.add_argument("--sink-only", action="store_true",
+                        help="Only run HTTP/TLS/DNS listeners on --bind-ip (pair with netns veth client)")
+    parser.add_argument("--bind-ip", type=str, default="0.0.0.0",
+                        help="Local IP address for --start-local-sink / --sink-only (default: 0.0.0.0)")
     parser.add_argument("--allow-loopback", action="store_true",
                         help="Allow 127.0.0.1 target IP explicitly (not recommended)")
     parser.add_argument("--dry-run", action="store_true",
@@ -383,6 +388,16 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
 
 def main(argv: Optional[List[str]] = None):
     args = parse_args(argv)
+    if args.sink_only:
+        print(f"=== Starting BTP Sink Only on {args.bind_ip} (HTTP:{args.http_port}, TLS:{args.https_port}, DNS:{args.dns_port}) ===")
+        _start_local_sinks(args.bind_ip, args.http_port, args.https_port, args.dns_port)
+        try:
+            while True:
+                time.sleep(1.0)
+        except KeyboardInterrupt:
+            print("\n[*] Sink shutting down.")
+        return
+
     target_ip = args.target_ip or detect_default_non_loopback_ip()
     if target_ip.startswith("127.") and not args.allow_loopback:
         raise SystemExit(
@@ -394,7 +409,7 @@ def main(argv: Optional[List[str]] = None):
     print(f"    Target={target_ip} | Interface={args.interface or 'auto'} | AttackerSrc={args.attacker_ip or 'interface'} | DryRun={args.dry_run}")
 
     if args.start_local_sink and not args.dry_run:
-        _start_local_sinks("0.0.0.0", args.http_port, args.https_port, args.dns_port)
+        _start_local_sinks(args.bind_ip, args.http_port, args.https_port, args.dns_port)
 
     manifest: list = []
     generate_benign_traffic(
