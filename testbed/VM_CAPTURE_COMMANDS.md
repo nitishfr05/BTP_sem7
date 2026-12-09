@@ -10,7 +10,7 @@ On **this Windows PC** (`d:\BTP_sem7`):
 
 ```powershell
 git add testbed/generate_traffic.py testbed/export_logs.sh testbed/run_veth_capture.sh testbed/VM_CAPTURE_COMMANDS.md
-git commit -m "Add virtual-wire veth capture automation for clean Zeek/Suricata logs"
+git commit -m "Fix veth checksum offload and Zeek log flush in capture script"
 git push origin main
 ```
 
