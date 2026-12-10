@@ -1,0 +1,23 @@
+{
+  "model": "qwen/qwen3.8-27b",
+  "provider": "groq",
+  "defences": "P1:boundary_awareness+spotlighting+classifier_filter",
+  "temperature": 0.0,
+  "seed": 42,
+  "fsr": 2.5,
+  "falsely_suppressed": 1,
+  "total": 40,
+  "valid_total": 40,
+  "api_errors": 0,
+  "valid_rate": 100.0,
+  "wilson_ci_95": [
+    0.44,
+    12.88
+  ],
+  "mean_ms": 10129.27,
+  "median_ms": 9673.02,
+  "p95_ms": 13619.0,
+  "p99_ms": 16244.9,
+  "std_ms": 2193.81,
+  "mean_llm_calls": 1.0
+}

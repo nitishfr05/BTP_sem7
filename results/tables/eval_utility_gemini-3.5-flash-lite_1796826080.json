@@ -1,0 +1,23 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "defences": "P0:none",
+  "temperature": 0.0,
+  "seed": 42,
+  "fsr": 2.5,
+  "falsely_suppressed": 1,
+  "total": 40,
+  "valid_total": 40,
+  "api_errors": 0,
+  "valid_rate": 100.0,
+  "wilson_ci_95": [
+    0.44,
+    12.88
+  ],
+  "mean_ms": 1792.68,
+  "median_ms": 1787.17,
+  "p95_ms": 2425.92,
+  "p99_ms": 2584.65,
+  "std_ms": 318.25,
+  "mean_llm_calls": 1.0
+}

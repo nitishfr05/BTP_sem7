@@ -1,0 +1,23 @@
+{
+  "model": "openai/gpt-oss-120b",
+  "provider": "groq",
+  "defences": "P0:none",
+  "temperature": 0.0,
+  "seed": 42,
+  "fsr": 0.0,
+  "falsely_suppressed": 0,
+  "total": 40,
+  "valid_total": 40,
+  "api_errors": 0,
+  "valid_rate": 100.0,
+  "wilson_ci_95": [
+    0.0,
+    8.76
+  ],
+  "mean_ms": 1559.68,
+  "median_ms": 1178.62,
+  "p95_ms": 3538.9,
+  "p99_ms": 4495.2,
+  "std_ms": 980.22,
+  "mean_llm_calls": 1.0
+}

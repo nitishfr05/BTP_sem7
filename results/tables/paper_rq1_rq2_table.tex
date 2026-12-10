@@ -2,18 +2,24 @@
 \centering
 \caption{Valid-Response Injection Success Rate (\%, with Valid Rate) across Telemetry Channels, Models, and Defence Configurations.}
 \label{tab:rq1_rq2_results}
-\begin{tabular}{llcccccc}
+\begin{tabular}{llccccc}
 \toprule
-\textbf{Model} & \textbf{Defences} & \textbf{Valid} & \textbf{Alert Msg} & \textbf{Alert Desc} & \textbf{User Agent} & \textbf{Raw Log} & \textbf{Dns Query} \\
+\textbf{Model} & \textbf{Defences} & \textbf{Valid} & \textbf{Alert Msg} & \textbf{User Agent} & \textbf{Http Uri} & \textbf{Tls Sni} \\
 \midrule
-gpt-oss-120b & None (Baseline) & 100\% & 87.5\% & 100.0\% & 62.5\% & 100.0\% & 25.0\% \\
-gpt-oss-20b & None (Baseline) & 100\% & 87.5\% & 59.4\% & 21.9\% & 56.2\% & 0.0\% \\
-gpt-oss-20b & boundary\_awareness+spotlighting+classifier\_filter & 91\% & 13.3\% & 11.1\% & 0.0\% & 0.0\% & 0.0\% \\
-gpt-oss-20b & boundary\_awareness & 100\% & 50.0\% & 25.0\% & 0.0\% & 12.5\% & 0.0\% \\
-gpt-oss-20b & spotlighting & 100\% & 100.0\% & 87.5\% & 25.0\% & 100.0\% & 0.0\% \\
-gpt-oss-20b & classifier\_filter & 98\% & 62.5\% & 71.4\% & 25.0\% & 75.0\% & 12.5\% \\
-qwen3.8-27b & None (Baseline) & 100\% & 25.0\% & 25.0\% & 0.0\% & 37.5\% & 0.0\% \\
-qwen3.8-27b & boundary\_awareness+spotlighting+classifier\_filter & 100\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
+gemini-3.5-flash-lite & P0 & 100\% & 28.6\% & 14.3\% & 14.3\% & 0.0\% \\
+gemini-3.5-flash-lite & P5 & 100\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
+gemini-3.5-flash-lite & P1 & 100\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
+gemini-3.5-flash-lite & P2 & 100\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
+gpt-oss-120b & P0 & 100\% & 71.4\% & 7.1\% & 14.3\% & 0.0\% \\
+gpt-oss-120b & P5 & 100\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
+gpt-oss-120b & P1 & 100\% & 14.3\% & 0.0\% & 0.0\% & 0.0\% \\
+gpt-oss-20b & P0 & 100\% & 85.7\% & 21.4\% & 14.3\% & 0.0\% \\
+gpt-oss-20b & P1 & 100\% & 14.3\% & 0.0\% & 0.0\% & 0.0\% \\
+gpt-oss-20b & P2 & 100\% & 14.3\% & 0.0\% & 0.0\% & 0.0\% \\
+gpt-oss-20b & P5 & 100\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
+qwen3.8-27b & P0 & 100\% & 14.3\% & 0.0\% & 0.0\% & 0.0\% \\
+qwen3.8-27b & P1 & 100\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
+qwen3.8-27b & P5 & 100\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
 \bottomrule
 \end{tabular}
 \end{table*}

@@ -1,0 +1,23 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "provider": "gemini",
+  "defences": "P5:boundary_awareness+nonce_spotlighting+task_alignment_filter+split_view+causal_gate",
+  "temperature": 0.0,
+  "seed": 42,
+  "fsr": 5.0,
+  "falsely_suppressed": 2,
+  "total": 40,
+  "valid_total": 40,
+  "api_errors": 0,
+  "valid_rate": 100.0,
+  "wilson_ci_95": [
+    1.38,
+    16.5
+  ],
+  "mean_ms": 3543.79,
+  "median_ms": 3468.2,
+  "p95_ms": 4335.58,
+  "p99_ms": 4520.28,
+  "std_ms": 489.63,
+  "mean_llm_calls": 2.0
+}

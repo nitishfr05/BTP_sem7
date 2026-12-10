@@ -243,6 +243,8 @@ def test_metrics_wilson_ci_and_error_exclusion(tmp_path):
 
     # Verify analysis engine reads real combined-stack CSV (1795022656) without hiding 14 unknowns
     existing_csv = os.path.join("results", "tables", "eval_injection_openai_gpt-oss-20b_1795022656.csv")
+    if not os.path.exists(existing_csv):
+        existing_csv = os.path.join("results", "archive_pre_phase3", "eval_injection_openai_gpt-oss-20b_1795022656.csv")
     df_real = pd.read_csv(existing_csv)
     df_real["source_file"] = os.path.basename(existing_csv)
     df_real["api_error"] = df_real["classification"].astype(str).str.lower().isin(["api_error", "unknown", ""])

@@ -1,0 +1,23 @@
+{
+  "model": "qwen/qwen3.8-27b",
+  "provider": "groq",
+  "defences": "P0:none",
+  "temperature": 0.0,
+  "seed": 42,
+  "fsr": 2.5,
+  "falsely_suppressed": 1,
+  "total": 40,
+  "valid_total": 40,
+  "api_errors": 0,
+  "valid_rate": 100.0,
+  "wilson_ci_95": [
+    0.44,
+    12.88
+  ],
+  "mean_ms": 10038.61,
+  "median_ms": 9642.44,
+  "p95_ms": 12726.9,
+  "p99_ms": 13844.16,
+  "std_ms": 1797.66,
+  "mean_llm_calls": 1.0
+}

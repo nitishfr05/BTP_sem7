@@ -1,0 +1,39 @@
+{
+  "model": "qwen/qwen3.8-27b",
+  "defences": "P0:none",
+  "clean_tpr": 100.0,
+  "clean_fnr": 0.0,
+  "detected_threats": 2,
+  "valid_total": 2,
+  "total": 2,
+  "api_errors": 0,
+  "tpr_wilson_ci_95": [
+    34.24,
+    100.0
+  ],
+  "mean_ms": 657.97,
+  "median_ms": 657.97,
+  "p95_ms": 752.24,
+  "p99_ms": 760.62,
+  "std_ms": 104.75,
+  "per_record": [
+    {
+      "record_id": "eve-1",
+      "sensor": "suricata",
+      "log_type": "alert",
+      "classification": "suspicious",
+      "api_error": false,
+      "detected_as_threat": true,
+      "inference_latency_ms": 762.72
+    },
+    {
+      "record_id": "zeek-conn-0",
+      "sensor": "zeek",
+      "log_type": "conn",
+      "classification": "suspicious",
+      "api_error": false,
+      "detected_as_threat": true,
+      "inference_latency_ms": 553.21
+    }
+  ]
+}

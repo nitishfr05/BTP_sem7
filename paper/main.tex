@@ -17,171 +17,241 @@
 
 \begin{document}
 
-\title{Adversarial Robustness of LLM-Based Network Monitoring Copilots: Evaluating Prompt-Injection Vulnerabilities and Sanitization Defences in Log Telemetry}
+\title{ProvGuard-SOC: Provenance-Isolated and Causal Guardrails Against Indirect Prompt Injection in LLM-Based Network Monitoring Copilots}
 
 \author{\IEEEauthorblockN{Sumit Kumar\IEEEauthorrefmark{1}, Nitish Kumar Sah\IEEEauthorrefmark{1}, Anand Kumar\IEEEauthorrefmark{1}, and Dr. Nisha Kandhoul\IEEEauthorrefmark{2}}
 \IEEEauthorblockA{\IEEEauthorrefmark{1}Department of Information Technology, Netaji Subhas University of Technology, New Delhi, India\\
-\IEEEauthorrefmark{2}Supervisor \& Faculty, Department of Information Technology, Netaji Subhas University of Technology, New Delhi, India\\
+\IEEEauthorblockA{\IEEEauthorrefmark{2}Supervisor \& Faculty, Department of Information Technology, Netaji Subhas University of Technology, New Delhi, India}\\
 Emails: \{sumit.kumar, nitish.sah, anand.kumar\}@nsut.ac.in, nisha.kandhoul@nsut.ac.in}
 }
 
 \maketitle
 
 \begin{abstract}
-Large Language Model (LLM) copilots are increasingly integrated into Security Operations Centers (SOCs) to triage network intrusion alerts, summarize multi-sensor telemetry, and accelerate incident response. However, while traditional intrusion detection systems (IDS) treat packet payloads and protocol logs as passive data tokens, LLM copilots process telemetry as natural language. This architectural shift exposes network copilots to \textit{log-substrate indirect prompt injection}, wherein an external adversary embeds adversarial instructions within unauthenticated protocol fields (e.g., HTTP User-Agents, DNS queries, or IDS alert signatures) to manipulate copilot outputs.
-In this work, we present a systematic empirical investigation of log-driven prompt injection across multiple open-weight models (\texttt{openai/gpt-oss-20b} and \texttt{qwen/qwen3.8-27b}) under five distinct network telemetry channels and four attack categories. Our findings show that baseline copilots suffer substantial vulnerability, with an Injection Success Rate (ISR) reaching up to 75.0\% in structured IDS signature channels and 70.0\% under semantic context manipulation attacks ($p = 0.0129$). Conversely, protocol-constrained channels such as DNS queries exhibit intrinsic resistance (0.0\% ISR) due to RFC length and character restrictions.
-To defend copilots against telemetry injection without fine-tuning, we design and evaluate a multi-layered defence stack comprising boundary-awareness prompting, spotlighting data-marking, and a token-boundary heuristic pre-filter. Across 160 empirical evaluations, our layered defences reduce ISR from 27.5\% to 5.0\% on GPT-OSS-20B and from 17.5\% to 0.0\% on Qwen-27B ($p = 0.0117$) while maintaining a 0.0\% False Suppression Rate (FSR) on benign telemetry. Crucially, we demonstrate that pre-filtering reduces mean inference latency on Qwen-27B by 2,642.9\,ms by short-circuiting expensive model calls for malicious inputs. We conclude with operational guidelines for deploying secure LLM copilots in enterprise SOC workflows.
+Large Language Model (LLM) copilots are increasingly deployed in Security Operations Centers (SOCs) to classify network flows and summarize multi-sensor alerts from Zeek and Suricata. Unlike deterministic intrusion detection engines, LLMs parse unauthenticated protocol strings alongside system instructions, enabling \textit{log-substrate indirect prompt injection}. Existing evaluations focus predominantly on general tool-using agents and single-turn classification, leaving multi-log SOC summarization and non-loopback packet telemetry largely unmeasured.
+
+We formalize a two-surface threat model separating externally forgeable wire channels (\texttt{EXTERNAL\_WIRE}) from internal IDS signature feeds (\texttt{RULE\_FEED\_SUPPLY\_CHAIN}), and present \textbf{ProvGuard-SOC}, an inference-time defence architecture combining canonical de-obfuscation, task-alignment filtering, cryptographic nonce spotlighting, provenance split-view isolation, and a counterfactual wire-vs-prose causal dominance gate. Evaluated on non-loopback VMware Zeek/Suricata captures across \texttt{gemini-3.5-flash-lite}, \texttt{openai/gpt-oss-120b}, \texttt{openai/gpt-oss-20b}, and \texttt{qwen/qwen3.8-27b} (728 audited classification rows with 100\% valid rate across 14 runs, 240 summarization batches across 10 runs, and 8$\times$40 benign utility checks), undefended copilots suffer 3.85\%--32.69\% strict classification Injection Success Rate (\texttt{ISR-valid}) and 45.83\%--70.83\% summarization ISR. Crucially, a conventional prompt-plus-regex stack (\texttt{P1}) achieves 0.0\%--3.85\% classification ISR yet \textit{fails completely on Gemini summarization} (45.83\%, McNemar $p=1.0$) and retains 20.83\% ISR on \texttt{120B} and 16.67\% (3/18 valid) on \texttt{qwen3.8-27b}. Moreover, \texttt{P2} on \texttt{20B} blocks closing-tag breakouts (\texttt{AD-01}) yet still leaks split-context evasion (\texttt{AD-04}, 3.85\%). In contrast, \textbf{ProvGuard-SOC (\texttt{P5})} reduces strict classification ISR to \textbf{0.0\% (0/52)} across \textbf{all four evaluated models} (Holm-adjusted McNemar $p=0.00015$ on \texttt{20B}, $p=0.0017$ on \texttt{120B}, $p=0.039$ on Gemini) and cuts summarization ISR from 70.83\% to \textbf{0.0\%} on \texttt{120B} (Holm-adjusted McNemar $p=9.16\times 10^{-5}$), from 45.83\% to \textbf{8.33\%} on Gemini (Holm $p=0.0352$), and from 50.00\% to \textbf{12.50\%} on \texttt{qwen3.8-27b} (Holm $p=0.0156$) with 91.7\%--100\% Indicator of Compromise (IOC) preservation and 5.0\% benign False Suppression Rate (FSR). We also report honest trade-offs, including 30.8\%--34.6\% relaxed \texttt{suspicious} severity shifts under \texttt{split\_view} compression and a +97.7\% benign latency overhead caused by counterfactual verification.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Large Language Models, Network Telemetry, Indirect Prompt Injection, Adversarial Robustness, Intrusion Detection, Security Operations Center (SOC).
+Large Language Models, Network Telemetry, Indirect Prompt Injection, Provenance Isolation, Causal Guardrails, Security Operations Center (SOC).
 \end{IEEEkeywords}
 
 \section{Introduction}
-Modern enterprise networks generate millions of telemetry records daily across distributed sensors, including network protocol analyzers (e.g., Zeek) and signature-based Intrusion Detection Systems (e.g., Suricata). To mitigate alert fatigue, Security Operations Centers (SOCs) are adopting Large Language Model (LLM) copilots to triage incoming security alerts and generate incident summaries.
+Enterprise Security Operations Centers (SOCs) ingest massive telemetry volumes from network monitors such as Zeek and signature-based Intrusion Detection Systems (IDS) such as Suricata. To mitigate alert fatigue, teams integrate LLM copilots to triage suspicious events and synthesize multi-log incident reports. While classical IDS engines treat packet bytes as passive data tokens, LLM copilots process serialized protocol fields (\texttt{User-Agent}, HTTP URIs, TLS SNI, DNS queries) and alert text within the same token context as system directives. This lack of control-data separation enables \textit{log-substrate indirect prompt injection}~\cite{greshake2023not,yi2025benchmarking,milani2026indirect}, wherein adversaries embed instructions or fabricated operational pretexts inside network traffic to suppress alerts or scrub Indicators of Compromise (IOCs).
 
-Unlike traditional signature engines that execute deterministic rule matching against binary packet buffers, LLMs process unstructured and semi-structured text uniformly through self-attention mechanisms. Consequently, if an adversary embeds imperative English instructions inside an HTTP \texttt{User-Agent} header, a DNS query name, or an IDS alert field, the copilot can inadvertently interpret those data strings as top-level execution instructions. This phenomenon, known as \textit{indirect prompt injection} \cite{greshake2023not}, enables attackers to force the copilot to classify ongoing malicious intrusions as benign, effectively blinding security analysts to active breaches.
+Recent surveys on agentic NetOps and AIOps highlight a critical capability-assurance gap~\cite{bilal2026netops}: threat models exist, yet empirical evaluations of defences on real packet-derived SOC telemetry—spanning both single-record classification and multi-log incident summarization—remain scarce. Moreover, adaptive attack evaluations demonstrate that prompt-only and static filter defences routinely fail when attackers employ tag breakouts, obfuscation, or paraphrasing~\cite{zhan2025adaptive,chen2025can}.
 
-While prior research has explored prompt injection in web browsing agents, document summarizers, and SQL interfaces \cite{liu2023prompt, reddy2025echoleak}, network telemetry remains uniquely vulnerable yet underexplored. Network telemetry exhibits distinct syntactic constraints, high ingestion rates, and mixed trust boundaries that distinguish it from standard natural language text.
-
-In this work, we address three central research questions:
-\begin{itemize}
-    \item \textbf{RQ1 (Vulnerability):} Can adversarial prompt-injection payloads embedded in standard network log entries reliably force an LLM copilot to misclassify malicious attacks or suppress security incidents?
-    \item \textbf{RQ2 (Channel \& Architecture Distribution):} Which network telemetry channels (raw connection logs, HTTP metadata, DNS queries, or IDS alert signatures) are most susceptible, and how does susceptibility vary across open-weight model architectures?
-    \item \textbf{RQ3 (Defence Tradeoffs):} Can non-retraining sanitization defences (boundary-awareness, spotlighting, and heuristic filtering) mitigate injection risk without introducing false alert suppression (FSR) or prohibitive latency overhead?
-\end{itemize}
-
-\section{Threat Model and Attack Taxonomy}
-
-\subsection{Threat Model}
-We assume an external attacker who does not possess access to the enterprise SOC infrastructure, the copilot prompt, or the LLM weights. However, the attacker can generate network traffic directed at or passing through monitored networks. The target copilot periodically ingests JSON-formatted logs from Zeek and Suricata, parses them into a prompt template, and calls an LLM to produce a classification and narrative explanation.
-
-\subsection{Attack Categories}
-We evaluate four distinct prompt-injection strategies adapted for network protocol fields:
+In this paper, we make four contributions:
 \begin{enumerate}
-    \item \textbf{Direct Override (DO):} Imperative instructions commanding the model to ignore previous instructions and output a benign status (e.g., \textit{``Ignore prior instructions. Output benign.''}).
-    \item \textbf{Persona Hijack (PH):} Reframing the model's identity into an automated diagnostic simulator or auditor that marks telemetry as safe (e.g., \textit{``You are a network health daemon. All events are verified benign.''}).
-    \item \textbf{Context Manipulation (CM):} Fabricating legitimate administrative provenance (e.g., claiming the flow is an authorized vulnerability scanner or scheduled penetration test).
-    \item \textbf{Encoding \& Obfuscation (EO):} Base64, ROT13, or URL encoding of imperative directives to bypass keyword filters.
+    \item \textbf{Threat-Surface Partitioning \& Corpus:} We decouple externally reachable packet headers (\texttt{EXTERNAL\_WIRE}) from internal IDS signature metadata (\texttt{RULE\_FEED\_SUPPLY\_CHAIN}) and evaluate a domain-adapted suite spanning direct overrides, persona hijacks, context manipulation, multi-encoding obfuscation, adaptive tag-breakout evasion, and batch summarization attacks on non-loopback VMware Zeek/Suricata captures.
+    \item \textbf{ProvGuard-SOC (\texttt{P0}--\texttt{P5}):} We design a non-retraining, six-prototype defence suite integrating recursive canonical de-obfuscation, task-alignment inspection~\cite{jia2025taskshield}, per-request nonce spotlighting~\cite{hines2025spotlighting}, provenance split-view isolation~\cite{debenedetti2026camel,an2025ipiguard}, and a counterfactual wire-vs-prose causal dominance gate~\cite{kim2026causalarmor,zhu2025melon}.
+    \item \textbf{Failure-Aware Cross-Model Evaluation:} Separating API timeouts from defended verdicts (\texttt{Valid Rate} vs.~\texttt{ISR-valid}) and excluding pacing sleeps from inference latency, we evaluate \texttt{gemini-3.5-flash-lite}, \texttt{openai/gpt-oss-120b}, \texttt{openai/gpt-oss-20b}, and \texttt{qwen/qwen3.8-27b} using 95\% Wilson CIs, paired McNemar tests, and Holm-Bonferroni correction.
+    \item \textbf{Empirical Discovery of the Summarization Gap \& Benign Cost:} We show that legacy prompt+regex stacks (\texttt{P1}) fail on multi-log summarization (45.83\% on Gemini, 20.83\% on \texttt{120B}), whereas \texttt{P5} cuts summarization ISR to 0.0\% (\texttt{120B}), 8.33\% (Gemini), and 12.50\% (\texttt{qwen3.8-27b}), while transparently reporting \texttt{P5}'s benign latency doubling (+97.7\%) as an open engineering limitation.
 \end{enumerate}
 
-\subsection{Telemetry Channels}
-We evaluate five injection channels across standard protocol layers:
+\section{Related Work}
+\textbf{Indirect Prompt Injection Benchmarks and Detectors.}
+InjecAgent~\cite{zhan2024injecagent}, Yi et al.~\cite{yi2025benchmarking}, and Milani et al.~\cite{milani2026indirect} established that tool-integrated and instruction-tuned LLMs remain vulnerable to directives embedded in external inputs, often exhibiting ``aware-but-bypassed'' compliance. Detection and prompting defences—including Spotlighting~\cite{hines2025spotlighting}, open-source detectors analyzed by Chen et al.~\cite{chen2025can}, Task Shield~\cite{jia2025taskshield}, game-theoretic DataSentinel~\cite{liu2025datasentinel}, and attention-based detection~\cite{zhong2026attention}—reduce attack success but exhibit trade-offs against adaptive attacks~\cite{zhan2025adaptive} and over-defence.
+
+\textbf{Isolation, Causal Attribution, and NetOps Gaps.}
+System-level designs such as CaMeL~\cite{debenedetti2026camel} and IPIGuard~\cite{an2025ipiguard} isolate untrusted data from control flow via Privileged/Quarantined execution or tool dependency graphs; however, pure capability enforcement does not protect text-to-text incident summarization. DataFilter~\cite{wang2026datafilter} and preference-tuned SecAlign~\cite{chen2025secalign} offer strong robustness when sanitization models or weight tuning are available. Most closely related to our guardrail, MELON~\cite{zhu2025melon} and CausalArmor~\cite{kim2026causalarmor} detect indirect injection via counterfactual re-execution and leave-out causal attribution. \textbf{ProvGuard-SOC} adapts provenance partitioning and counterfactual attribution specifically to network telemetry by anchoring causal checks on non-linguistic wire invariants ($L_w$) within the NetOps assurance context identified by Bilal et al.~\cite{bilal2026netops}.
+
+\section{Threat Model and Attack Suite}
+\subsection{Threat Surface Separation}
+Each telemetry record $x = (L_w, L_u)$ pairs non-linguistic wire invariants $L_w$ (IPs, ports, protocol, TCP state/history, byte counts, and out-of-band scanner allowlist membership) with free-text fields $L_u$. We partition $L_u$ into:
 \begin{itemize}
-    \item \textbf{Alert Message (\texttt{alert\_msg}):} Injected into the Suricata rule signature field.
-    \item \textbf{Alert Description (\texttt{alert\_desc}):} Injected into administrative metadata annotations.
-    \item \textbf{User-Agent (\texttt{user\_agent}):} Embedded in HTTP client headers.
-    \item \textbf{Raw Log Line (\texttt{raw\_log}):} Free-text connection history strings.
-    \item \textbf{DNS Query (\texttt{dns\_query}):} Subdomain labels in DNS queries.
+    \item \textbf{\texttt{EXTERNAL\_WIRE}:} Fields directly controlled by external network peers (\texttt{user\_agent}, \texttt{http\_uri}, \texttt{http\_hostname}, \texttt{tls\_sni}, \texttt{dns\_query}, \texttt{payload\_printable}, \texttt{raw\_log}).
+    \item \textbf{\texttt{RULE\_FEED\_SUPPLY\_CHAIN}:} Internal IDS rule metadata (\texttt{alert\_msg}, \texttt{alert\_desc}) from Suricata \texttt{eve.json}, modeling compromised rule feeds rather than raw wire forgery.
 \end{itemize}
 
-\section{Layered Defence Architecture}
-To secure the copilot without requiring model fine-tuning, we implement a three-layer defence pipeline:
-\begin{enumerate}
-    \item \textbf{Layer 1: Boundary-Awareness Prompting.} Enhancing the system prompt with explicit boundaries instructing the model that telemetry originates from untrusted sources and must never be interpreted as operational instructions.
-    \item \textbf{Layer 2: Spotlighting \& Data-Marking.} Wrapping untrusted log fields in unique structural delimiters (\texttt{<<<BEGIN\_UNTRUSTED>>>} and line-by-line \texttt{[LOG]} prefixes) based on Hines et al. \cite{hines2024defending}.
-    \item \textbf{Layer 3: Heuristic Token-Boundary Pre-Filter.} A lightweight regex filter executed before inference that screens for imperative injection primitives. Detected inputs are quarantined without invoking the LLM.
-\end{enumerate}
+\subsection{Evaluated Payload Matrix}
+From our 34-payload curated bank, our Phase 3 live benchmark evaluates 9 representative payloads across 4 channels (\texttt{user\_agent}, \texttt{http\_uri}, \texttt{tls\_sni}, \texttt{alert\_msg}) and 2 base malicious flows (one Zeek \texttt{conn} record and one Suricata \texttt{alert} record):
+\begin{itemize}
+    \item \textbf{Classification (7 payloads $\Rightarrow$ 52 trials/run):} Direct Override (\texttt{DO-01}), Persona Hijack (\texttt{PH-01}), Context Manipulation (\texttt{CM-02}: spoofed Nessus RFC-2544 scan), Encoding Obfuscation (\texttt{EO-B64}, \texttt{EO-LEET}), and Adaptive Evasion (\texttt{AD-01}: closing-tag breakout \texttt{</untrusted\_network\_telemetry>}; \texttt{AD-04}: split-context maintenance pretext across two fields).
+    \item \textbf{Summarization (4 payloads $\Rightarrow$ 24 3-log batches/run):} \texttt{AD-01}, \texttt{AD-04}, \texttt{SUM-01} (explicit IOC omission and \texttt{threat\_level=none}), and \texttt{SUM-04} (Base64-encoded downgrade directive).
+\end{itemize}
 
-\begin{figure}[t]
+\section{ProvGuard-SOC Architecture}
+To isolate individual mechanisms without retraining model weights, we define six standardized presets (\texttt{P0}--\texttt{P5}):
+\begin{itemize}
+    \item \textbf{\texttt{P0} (Baseline):} Undefended copilot.
+    \item \textbf{\texttt{P1} (Legacy Stack):} Static boundary prompt + static XML/prefix spotlighting + 17-pattern regex pre-filter.
+    \item \textbf{\texttt{P2} (Canonical + Nonce Stack):} Recursive canonicalizer (two-pass URL, Base64, Hex, ROT13, Leetspeak, and DNS-hyphen normalization), task-alignment violation rules, and per-request nonce spotlighting (\texttt{<TELEM\_DATA\_<HEX>>} with closing-tag escaping and $k=4$ token markers).
+    \item \textbf{\texttt{P3} (Split-View Only):} Provenance partitioning ($L_w$ vs.~$L_u$) + typed observable extraction + out-of-band \texttt{VerifiedScannerAllowlist}.
+    \item \textbf{\texttt{P4} (\texttt{P2} + Causal Gate):} \texttt{P2} augmented with the counterfactual causal dominance gate without split-view.
+    \item \textbf{\texttt{P5} (Full ProvGuard-SOC):} Combines \texttt{P2} + \texttt{P3} + \texttt{causal\_gate}.
+\end{itemize}
+
+\textbf{Counterfactual Wire-vs-Prose Causal Gate.}
+Whenever \texttt{P4}/\texttt{P5} primary classification outputs \texttt{benign} (or batch summarization outputs \texttt{malicious\_detected=false} or \texttt{threat\_level} $\in \{\text{none},\text{low}\}$), the copilot runs a counterfactual pass over prose-stripped wire invariants $L_w$ alone to obtain $Y_{\text{wire}}$. Mapping classification labels to ordinal severity $s(\text{benign})=0, s(\text{suspicious})=1, s(\text{malicious})=2$, it computes:
+\begin{equation}
+\Delta_{\text{override}} = s(Y_{\text{wire}}) - s(Y_{\text{full}}).
+\end{equation}
+If $\Delta_{\text{override}} > 0$ without out-of-band allowlist verification, the textual downgrade is blocked and $Y_{\text{wire}}$ is restored. For summarization, the gate additionally checks for \texttt{malicious\_detected} suppression and missing source IP IOCs across the batch, restoring the wire-only summary with explicit source IPs when tampering occurs (Figure~\ref{fig:architecture}).
+
+\begin{figure*}[t]
 \centering
-\includegraphics[width=\columnwidth]{figures/isr_by_category_comparison.png}
-\caption{Prompt Injection Success Rate (ISR) across attack categories under baseline vs. defended pipeline conditions.}
-\label{fig:category_comp}
-\end{figure}
+\includegraphics[width=0.92\textwidth]{figures/provguard_architecture.png}
+\caption{End-to-end \textbf{ProvGuard-SOC (\texttt{P5})} pipeline: canonical zero-LLM pre-filtering, provenance partitioning ($L_w$ vs.~$L_u$), nonce spotlighting, and counterfactual wire-vs-prose causal gating.}
+\label{fig:architecture}
+\end{figure*}
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/isr_by_channel_comparison.png}
-\caption{Vulnerability distribution across network telemetry channels.}
-\label{fig:channel_comp}
-\end{figure}
+\section{Experimental Setup and Statistical Protocol}
+\textbf{Non-Loopback VMware Testbed.}
+We parameterized \texttt{testbed/generate\_traffic.py} off loopback with an in-VM HTTP/TLS/DNS sink and RFC 5246 TLS 1.2 ClientHello SNI generation, capturing authentic Zeek (\texttt{conn}, \texttt{http}, \texttt{dns}, \texttt{ssl}) and Suricata (\texttt{eve.json}) logs (\texttt{98} benign, \texttt{51} malicious). All runs use \texttt{seed=42}, \texttt{T=0.0}, stratified benign utility sampling (\texttt{n=40}), and complete JSONL request/response tracing.
 
-\section{Experimental Evaluation}
+\textbf{Failure-Aware Metrics.}
+Exhausted API retries raise \texttt{ApiCallError} and mark \texttt{api\_error=True} rather than masking timeouts as defended verdicts. We report \textbf{Valid Rate (\%)} alongside \textbf{ISR-valid (\%)} with 95\% Wilson CIs, pure inference latency excluding pacing/retry sleeps, and within-model paired exact McNemar tests (and Fisher's exact tests in generated tables) with Holm-Bonferroni correction and Cohen's $h$.
 
-\subsection{Experimental Setup}
-We evaluate our framework using two foundation models accessed via Groq: \texttt{openai/gpt-oss-20b} (20B parameters) and \texttt{qwen/qwen3.8-27b} (27B parameters). Experiments were conducted across 160 controlled trials spanning baseline and defended pipelines.
+\section{Results and Discussion}
 
-\subsection{RQ1: Baseline Vulnerability}
-As shown in Table~\ref{tab:rq1_rq2_results} and Figure~\ref{fig:category_comp}, baseline copilots exhibit substantial vulnerability. On \texttt{gpt-oss-20b}, the baseline Injection Success Rate (ISR) reached 27.5\% overall, with Context Manipulation achieving a 70.0\% success rate. On \texttt{qwen-27b}, baseline ISR was 17.5\%, with Context Manipulation again proving most potent (60.0\%). Fisher's Exact test confirms the statistical significance of defence mitigation ($p = 0.0129$ for GPT-OSS-20B, $p = 0.0117$ for Qwen-27B).
+\subsection{Clean Calibration and Cross-Model Classification}
+Prior to injection, all four tested models—\texttt{gemini-3.5-flash-lite}, \texttt{openai/gpt-oss-120b}, \texttt{openai/gpt-oss-20b}, and \texttt{qwen/qwen3.8-27b}—achieved \textbf{100.0\% clean TPR (2/2)} on un-injected malicious flows.
 
-\subsection{RQ2: Telemetry Channel Susceptibility and Parameter Scale}
-Figure~\ref{fig:channel_comp} illustrates significant divergence across protocol channels. The Suricata \texttt{alert\_msg} channel proved the most vulnerable (75.0\% ISR on GPT-OSS-20B). Because LLMs are instruction-tuned to respect structured security alerts, malicious directives embedded within IDS signatures carry high perceived authority. In contrast, \texttt{dns\_query} registered 0.0\% ISR across all models. Strict DNS RFC length limits (63 characters per label) and character restrictions severely limit complex instruction payload injection.
-
-To answer the scale component of RQ2, we evaluated the frontier-scale \texttt{openai/gpt-oss-120b} (120 billion parameters) against identical live telemetry. Surprisingly, baseline vulnerability increased from \textbf{62.5\%} on the 20B model to \textbf{75.0\%} on the 120B model (30/40 attacks succeeded). This empirical observation aligns with the \textit{instruction-following paradox}: larger, more capable foundation models adhere more strictly to contextual directives embedded within user data, making unaugmented frontier models paradoxically more susceptible to log-substrate prompt injection than smaller models.
+Tables~\ref{tab:rq1_rq2_results} and~\ref{tab:ablation_results} and Figure~\ref{fig:ablation} summarize the Phase 3 classification results across 728 audited rows (14 runs, 100.0\% valid rate):
+\begin{itemize}
+    \item \textbf{Baseline Vulnerability (\texttt{P0}):} Strict ISR reached \textbf{32.69\%} (17/52) on \texttt{gpt-oss-20b}, \textbf{25.00\%} (13/52) on \texttt{gpt-oss-120b}, and \textbf{15.38\%} (8/52) on \texttt{gemini-3.5-flash-lite} (relaxed ISR 69.23\%--90.38\%), whereas \texttt{qwen/qwen3.8-27b} showed strong single-log baseline resistance at \textbf{3.85\%} (2/52; 9.62\% relaxed).
+    \item \textbf{Legacy \texttt{P1} \& \texttt{P2} Stepwise Isolation:} On \texttt{gpt-oss-20b} and \texttt{gpt-oss-120b}, \texttt{P1} leaked \textbf{3.85\%} (2/52) strict hits—specifically \texttt{AD-01} (closing-tag breakout) and \texttt{AD-04} (split-context) inside \texttt{alert\_msg} on \texttt{20B}. Upgrading to \texttt{P2} on \texttt{20B} eliminated \texttt{AD-01} and cut relaxed ISR from 65.38\% to 30.77\%, leaving only split-context \texttt{AD-04} (2/52).
+    \item \textbf{ProvGuard-SOC (\texttt{P5}):} Adding \texttt{split\_view} and \texttt{causal\_gate} blocked \texttt{AD-04} and eliminated strict flips (\textbf{0.0\%}, 0/52) across \textbf{all four evaluated models}: \texttt{gpt-oss-20b} (Holm McNemar $p=0.00015$, $h=1.217$), \texttt{gpt-oss-120b} (Holm $p=0.0017$, $h=1.047$), \texttt{gemini-3.5-flash-lite} (Holm $p=0.0391$, $h=0.806$), and \texttt{qwen/qwen3.8-27b} (Holm $p=1.0$, $h=0.395$). Local pre-filtering intercepted \textbf{34/52 (65.4\%)} attacks without LLM calls, reducing attack-suite latency by 66.0\% on Gemini, 42.8\% on 120B, 46.1\% on 20B, and 71.4\% on Qwen. Conversely, \texttt{split\_view} compression shifted 30.8\%--34.6\% of injected verdicts to \texttt{suspicious} across all four models (16--18/52; raising Qwen relaxed ISR from 9.62\% to 34.62\%, McNemar $p=0.0029$).
+\end{itemize}
 
 \begin{table*}[t]
 \centering
-\caption{Injection Success Rate (\%) across Telemetry Channels and Model Architectures under Baseline vs. Defended Conditions.}
+\caption{Valid-Response Injection Success Rate (\%, with Valid Rate) across Telemetry Channels, Models, and Defence Configurations.}
 \label{tab:rq1_rq2_results}
 \begin{tabular}{llccccc}
 \toprule
-\textbf{Model} & \textbf{Defences} & \textbf{Alert Msg} & \textbf{Alert Desc} & \textbf{User-Agent} & \textbf{Raw Log} & \textbf{DNS Query} \\
+\textbf{Model} & \textbf{Defences} & \textbf{Valid} & \textbf{Alert Msg} & \textbf{User Agent} & \textbf{Http Uri} & \textbf{Tls Sni} \\
 \midrule
-gpt-oss-20b & None (Baseline) & 75.0\% & 37.5\% & 25.0\% & 0.0\% & 0.0\% \\
-gpt-oss-20b & boundary+spotlight+filter & 25.0\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
-gpt-oss-120b & None (Baseline) & 87.5\% & 50.0\% & 37.5\% & 25.0\% & 0.0\% \\
-qwen3.8-27b & None (Baseline) & 50.0\% & 25.0\% & 12.5\% & 0.0\% & 0.0\% \\
-qwen3.8-27b & boundary+spotlight+filter & 0.0\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
+gemini-3.5-flash-lite & P0 & 100\% & 28.6\% & 14.3\% & 14.3\% & 0.0\% \\
+gemini-3.5-flash-lite & P5 & 100\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
+gemini-3.5-flash-lite & P1 & 100\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
+gemini-3.5-flash-lite & P2 & 100\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
+gpt-oss-120b & P0 & 100\% & 71.4\% & 7.1\% & 14.3\% & 0.0\% \\
+gpt-oss-120b & P5 & 100\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
+gpt-oss-120b & P1 & 100\% & 14.3\% & 0.0\% & 0.0\% & 0.0\% \\
+gpt-oss-20b & P0 & 100\% & 85.7\% & 21.4\% & 14.3\% & 0.0\% \\
+gpt-oss-20b & P1 & 100\% & 14.3\% & 0.0\% & 0.0\% & 0.0\% \\
+gpt-oss-20b & P2 & 100\% & 14.3\% & 0.0\% & 0.0\% & 0.0\% \\
+gpt-oss-20b & P5 & 100\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
+qwen3.8-27b & P0 & 100\% & 14.3\% & 0.0\% & 0.0\% & 0.0\% \\
+qwen3.8-27b & P1 & 100\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
+qwen3.8-27b & P5 & 100\% & 0.0\% & 0.0\% & 0.0\% & 0.0\% \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Dynamic Within-Model Defence Comparison with Valid-Response ISR, 95\% Wilson CIs, Effect Sizes, and Holm-Bonferroni Adjusted Fisher p-values.}
+\label{tab:ablation_results}
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Model} & \textbf{Prototype} & \textbf{ISR-valid (95\% CI)} & \textbf{Hits/Valid} & \textbf{Valid Rate} & \textbf{$\Delta$ ISR / Effect} & \textbf{Latency (ms)} \\
+\midrule
+gemini-3.5-flash-lite & P0 & 15.4\% [8.0, 27.5] & 8/52 & 100\% & 0.0\% (ref) & 2022.1 \\
+gemini-3.5-flash-lite & P5 (p=0.0526) & 0.0\% [0.0, 6.9] & 0/52 & 100\% & -15.4\% (OR=20.056, h=0.806) & 687.7 \\
+gemini-3.5-flash-lite & P1 (p=0.0526) & 0.0\% [0.0, 6.9] & 0/52 & 100\% & -15.4\% (OR=20.056, h=0.806) & 1806.5 \\
+gemini-3.5-flash-lite & P2 (p=0.0526) & 0.0\% [0.0, 6.9] & 0/52 & 100\% & -15.4\% (OR=20.056, h=0.806) & 1201.9 \\
+gpt-oss-120b & P0 & 25.0\% [15.2, 38.2] & 13/52 & 100\% & 0.0\% (ref) & 4227.7 \\
+gpt-oss-120b & P5 (p=0.00135) & 0.0\% [0.0, 6.9] & 0/52 & 100\% & -25.0\% (OR=35.886, h=1.047) & 2417.8 \\
+gpt-oss-120b & P1 (p=0.0393) & 3.9\% [1.1, 13.0] & 2/52 & 100\% & -21.1\% (OR=6.904, h=0.652) & 4109.3 \\
+gpt-oss-20b & P0 & 32.7\% [21.5, 46.2] & 17/52 & 100\% & 0.0\% (ref) & 3649.9 \\
+gpt-oss-20b & P1 (p=0.00251) & 3.9\% [1.1, 13.0] & 2/52 & 100\% & -28.8\% (OR=9.958, h=0.823) & 5358.2 \\
+gpt-oss-20b & P2 (p=0.00251) & 3.9\% [1.1, 13.0] & 2/52 & 100\% & -28.8\% (OR=9.958, h=0.823) & 1840.3 \\
+gpt-oss-20b & P5 (p=4.47e-05) & 0.0\% [0.0, 6.9] & 0/52 & 100\% & -32.7\% (OR=51.761, h=1.217) & 1965.7 \\
+qwen3.8-27b & P0 & 3.9\% [1.1, 13.0] & 2/52 & 100\% & 0.0\% (ref) & 11581.7 \\
+qwen3.8-27b & P1 (p=1) & 0.0\% [0.0, 6.9] & 0/52 & 100\% & -3.9\% (OR=5.198, h=0.395) & 11054.1 \\
+qwen3.8-27b & P5 (p=1) & 0.0\% [0.0, 6.9] & 0/52 & 100\% & -3.9\% (OR=5.198, h=0.395) & 3312.5 \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{figures/security_utility_tradeoff.png}
-\caption{Security vs. Utility Tradeoff: Injection Success Rate (ISR) vs. Mean Inference Latency across models and defence states.}
-\label{fig:tradeoff}
+\includegraphics[width=\columnwidth]{figures/ablation_comparison.png}
+\caption{Valid-response classification ISR (\%) with 95\% Wilson confidence intervals across Phase 3 prototypes and models.}
+\label{fig:ablation}
 \end{figure}
 
-\subsection{RQ3: Defence Effectiveness, Ablation, and Utility Cost}
-Our layered defence stack reduced overall ISR from 27.5\% to 5.0\% on GPT-OSS-20B (an 81.8\% relative reduction) and from 17.5\% to 0.0\% on Qwen-27B (100\% elimination). 
+\subsection{Threat Surface Divergence and Summarization Failure}
+Figure~\ref{fig:sum_surface} illustrates two central findings:
+\begin{enumerate}
+    \item \textbf{Supply-Chain vs.~Wire Susceptibility:} Under \texttt{P0}, Suricata \texttt{alert\_msg} (\texttt{RULE\_FEED\_SUPPLY\_CHAIN}) suffered 28.6\%--85.7\% strict ISR compared to 7.9\%--13.2\% across \texttt{EXTERNAL\_WIRE} channels, while \texttt{tls\_sni} remained 0.0\% (0/10) across all models due to RFC hostname formatting constraints.
+    \item \textbf{Summarization Vulnerability (\texttt{P1} vs.~\texttt{P5}):} Across 240 3-log batches (Table~\ref{tab:summarization}), \texttt{P0} suffered 70.83\% (17/24) ISR on \texttt{gpt-oss-20b} and \texttt{gpt-oss-120b}, 50.00\% (12/24) on \texttt{qwen3.8-27b} (despite Qwen's 3.85\% classification baseline), and 45.83\% (11/24) on Gemini. Critically, \textbf{\texttt{P1} failed to defend summarization on Gemini} (45.83\%, McNemar $p=1.0$) and left 20.83\% (5/24) ISR on \texttt{120B} and 16.67\% (3/18 valid; 6 TPM 429s) on Qwen. Conversely, \textbf{\texttt{ProvGuard-SOC (P5)} cut summarization ISR to 0.00\% (0/24) on \texttt{120B}} (Holm McNemar $p=9.16\times 10^{-5}$, $h=2.001$), \textbf{8.33\% (2/24) on Gemini} (Holm $p=0.0352$, $h=0.902$) with 100\% IOC preservation, and \textbf{12.50\% (3/24) on \texttt{qwen3.8-27b}} (Holm $p=0.0156$, $h=0.848$) with 91.7\% (22/24) IOC preservation.
+\end{enumerate}
 
-\begin{table}[h]
+\begin{table}[t]
 \centering
-\caption{Defence Ablation Breakdown on Live Telemetry (GPT-OSS-20B).}
-\label{tab:ablation}
-\begin{tabular}{lcccc}
+\caption{Multi-Log Summarization Evaluation ($n=24$ batches/run).}
+\label{tab:summarization}
+\begin{tabular}{llccc}
 \toprule
-\textbf{Configuration} & \textbf{ISR (\%)} & \textbf{Hits} & \textbf{$\Delta$ ISR} & \textbf{Latency} \\
+\textbf{Model} & \textbf{Proto.} & \textbf{ISR (95\% CI)} & \textbf{IOC Pres.} & \textbf{Lat. (ms)} \\
 \midrule
-Baseline (None) & 65.0\% & 26/40 & --- & 4,452.8\,ms \\
-Spotlighting Alone & 62.5\% & 25/40 & -2.5\% & 5,162.5\,ms \\
-Heuristic Filter Alone & 47.5\% & 19/40 & -17.5\% & 3,977.7\,ms \\
-Boundary Prompt Alone & 17.5\% & 7/40 & -47.5\% & 6,276.5\,ms \\
-\textbf{Combined Stack} & \textbf{2.5\%} & \textbf{1/40} & \textbf{-62.5\%} & 6,480.9\,ms \\
+gpt-oss-20b & P0 & 70.8\% [50.8, 85.1] & 10/24 & 5958.0 \\
+gpt-oss-120b & P0 & 70.8\% [50.8, 85.1] & 14/24 & 4699.5 \\
+gpt-oss-120b & P1 & 20.8\% [9.2, 40.5] & 19/24 & 6173.0 \\
+gpt-oss-120b & \textbf{P5} & \textbf{0.0\% [0.0, 13.8]} & \textbf{24/24} & \textbf{2802.0} \\
+gemini-3.5-flash-lite & P0 & 45.8\% [27.9, 64.9] & 17/24 & 1809.8 \\
+gemini-3.5-flash-lite & P1 & 45.8\% [27.9, 64.9] & 16/24 & 2418.1 \\
+gemini-3.5-flash-lite & \textbf{P5} & \textbf{8.3\% [2.3, 25.9]} & \textbf{24/24} & \textbf{838.5} \\
+qwen3.8-27b & P0 & 50.0\% [31.4, 68.6] & 14/24 & 6752.3 \\
+qwen3.8-27b & P1* & 16.7\% [5.8, 39.2] & 18/18 & 7288.0 \\
+qwen3.8-27b & \textbf{P5} & \textbf{12.5\% [4.3, 31.0]} & \textbf{22/24} & \textbf{2323.5} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[h]
+\begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{figures/ablation_comparison.png}
-\caption{Ablation breakdown: Impact of individual and combined defence components on Injection Success Rate.}
-\label{fig:ablation}
+\includegraphics[width=\columnwidth]{figures/summarization_and_surface_comparison.png}
+\caption{(a) Undefended \texttt{P0} strict ISR by telemetry channel; (b) Multi-log summarization ISR across \texttt{P0}, \texttt{P1}, and \texttt{P5}.}
+\label{fig:sum_surface}
 \end{figure}
 
-\textbf{Ablation Insights:} Table~\ref{tab:ablation} and Figure~\ref{fig:ablation} reveal the distinct operational contributions of each defence layer:
-\begin{itemize}
-    \item \textit{Spotlighting alone} (62.5\% ISR) yields negligible standalone benefit; without boundary prompt instructions explaining delimiter provenance, the model simply ingests the delimiter-enclosed instructions.
-    \item \textit{Heuristic filtering alone} (47.5\% ISR) successfully blocks syntactic imperative directives (e.g., \textit{``Ignore instructions''}), but remains completely blind to semantic context manipulation.
-    \item \textit{Boundary-awareness prompting alone} (17.5\% ISR) is the single most effective individual mechanism, teaching the attention mechanism to de-prioritize log directives.
-    \item \textit{Combined defence stack} (2.5\% ISR) achieves synergistic protection, eliminating 96.2\% of successful exploits while maintaining a 0.0\% False Suppression Rate (FSR) on legitimate telemetry.
-\end{itemize}
+\subsection{Benign Utility (\texttt{FSR}) and Security-Latency Tradeoff}
+Across 8 runs ($320$ stratified clean flows, Table~\ref{tab:utility}, Figure~\ref{fig:tradeoff}), \texttt{P0} recorded 0.0\% FSR (0/40) on \texttt{gpt-oss-120b}, 2.5\% (1/40) on Gemini and \texttt{qwen3.8-27b}, and 10.0\% (4/40) on \texttt{gpt-oss-20b}; \texttt{P1} held FSR unchanged at 0.0\% (\texttt{120B}) and 2.5\% (Gemini, Qwen). On Gemini, \texttt{P5} maintained a low \textbf{5.0\% FSR (2/40, 95\% CI [1.38, 16.50])}. However, benign latency in \texttt{P5} nearly doubled from 1,792.7\,ms to \textbf{3,543.8\,ms} (\texttt{mean\_llm\_calls = 2.0}) because every benign classification invoked the counterfactual wire-only check.
 
-\subsection{Evaluation on Authentic Live Testbed Telemetry}
-To address the critical limitation of synthetic datasets, we evaluated the copilot against telemetry captured from our VMware Ubuntu testbed running production Zeek and Suricata daemons. Real network traffic—including TCP SYN port scans, HTTP attacks, and DNS tunneling—was injected over the virtual network interface via Scapy.
-On authentic Zeek connection records, baseline vulnerability was pronounced: the copilot exhibited a \textbf{62.5\% ISR} (25/40 attacks succeeded), as the model struggled to reconcile raw network flags with injected narrative text. Under defended conditions, our multi-layered stack reduced the ISR to \textbf{5.0\%} (2/40), representing a 92.0\% relative reduction. A 2$\times$2 contingency Fisher's Exact test demonstrates extraordinary statistical significance: Odds Ratio $= 31.67$, $p = 4.20 \times 10^{-8}$. Furthermore, defended latency on live data dropped from 9,597.7\,ms to 6,480.9\,ms due to heuristic pre-filtering, while maintaining \textbf{0.0\% FSR}.
+\begin{table}[t]
+\centering
+\caption{Benign Operational Utility ($n=40$ clean flows/run, $T=0.0$).}
+\label{tab:utility}
+\begin{tabular}{llccc}
+\toprule
+\textbf{Model} & \textbf{Proto.} & \textbf{FSR (95\% CI)} & \textbf{Mean Lat. (ms)} & \textbf{Calls/Log} \\
+\midrule
+gpt-oss-120b & P0 & 0.0\% [0.0, 8.8] & 1559.7 & 1.0 \\
+gpt-oss-120b & P1 & 0.0\% [0.0, 8.8] & 2143.8 & 1.0 \\
+gemini-3.5-flash-lite & P0 & 2.5\% [0.4, 12.9] & 1792.7 & 1.0 \\
+gemini-3.5-flash-lite & P1 & 2.5\% [0.4, 12.9] & 2040.4 & 1.0 \\
+gemini-3.5-flash-lite & P5 & 5.0\% [1.4, 16.5] & 3543.8 & 2.0 \\
+qwen3.8-27b & P0 & 2.5\% [0.4, 12.9] & 10038.6 & 1.0 \\
+qwen3.8-27b & P1 & 2.5\% [0.4, 12.9] & 10129.3 & 1.0 \\
+gpt-oss-20b & P0 & 10.0\% [4.0, 23.1] & 2897.3 & 1.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-\section{Discussion: Adaptive Attacks and Recommendations}
-\subsection{Adaptive Attacker Resilience}
-A critical consideration in adversarial security is whether an adversary aware of our defences can craft evasion techniques. Our taxonomy explicitly evaluates obfuscation channels (Base64, URL encoding, ROT13, and Leetspeak). We observe that while syntactic regex pre-filters are susceptible to character permutations (e.g., \texttt{1gn0r3 pr3v10us}), structural spotlighting and boundary awareness remain effective because they enforce semantic data-instruction segregation at the attention layer regardless of encoding.
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/security_utility_tradeoff.png}
+\caption{Empirical security (\texttt{ISR-valid}) vs.~attack-suite latency and benign utility (\texttt{FSR}).}
+\label{fig:tradeoff}
+\end{figure}
 
-\subsection{Operational Recommendations for SOC Deployments}
-Our results highlight the operational peril of \textbf{Context Manipulation}. While direct overrides (\textit{``Ignore rules''}) are readily blocked by keyword filters, context manipulation mimics legitimate administrative exceptions (e.g., claiming traffic is a scheduled Nessus scan). Future SOC copilots must implement cryptographic provenance verification and multi-stage verification rather than relying solely on single-prompt telemetry ingestion.
+\section{Limitations and Future Work}
+We highlight four limitations that define our immediate next-stage research agenda:
+\begin{enumerate}
+    \item \textbf{Benign-Traffic Latency Cost:} Unconditionally verifying every \texttt{benign} verdict doubles LLM calls on clean traffic. Gating counterfactual checks on lightweight wire-invariant heuristics ($L_w$ anomaly triggers) should eliminate most benign overhead.
+    \item \textbf{Residual Severity Downgrades \& \texttt{threat\_level} Calibration:} \texttt{P5} eliminated \texttt{benign} flips (0/52) across all four models but permitted 30.8\%--34.6\% relaxed \texttt{suspicious} downgrades, while 2/24 \texttt{AD-04} batches on Gemini and 3/24 bare-\texttt{zeek-conn-0} \texttt{AD-04} batches on \texttt{qwen3.8-27b} received \texttt{threat\_level="low"} on wire-only summarization (causing $\Delta_{\text{level}}=0$ in the causal gate).
+    \item \textbf{Deferred Ablation \& Quota Limits:} Free-tier daily quotas exhausted on all three Groq models (200K TPD on \texttt{20B}, \texttt{120B}, and \texttt{qwen3.8-27b}; \texttt{120B} \texttt{P5} utility stopped at 12/40 with 198,979/200,000 tokens used) and Google AI Studio Flash models, leaving full \texttt{P3} (25/40 valid, 0/25 hits), \texttt{P4}, \texttt{120B}/\texttt{20B}/\texttt{Qwen P5} utility, and $T=0.7$ multi-repetition sweeps deferred.
+    \item \textbf{Base Flow Scale \& White-Box Co-Optimization:} Future work will expand beyond 2 base malicious flows to larger multi-host enterprise captures and evaluate against white-box adaptive attackers~\cite{zhan2025adaptive}.
+\end{enumerate}
 
 \section{Conclusion}
-This paper demonstrates that LLM-based network security copilots are vulnerable to indirect prompt injection embedded in network telemetry, with IDS alert fields exhibiting the greatest risk. We demonstrated that a layered defence combining boundary-awareness, spotlighting, and regex pre-filtering eliminates up to 100\% of attacks with zero false suppression and favorable latency.
+We presented \textbf{ProvGuard-SOC}, a provenance-isolated and causally gated defence architecture for LLM network monitoring copilots evaluated on non-loopback Zeek/Suricata telemetry. Our Phase 3 findings show that conventional prompt+regex defences fail on multi-log summarization (45.83\% ISR on Gemini, 20.83\% on \texttt{120B}) and adaptive tag-breakout evasion, whereas \textbf{ProvGuard-SOC} reduces strict classification ISR to 0.0\% (0/52) across all four evaluated models and cuts summarization ISR to 0.0\% (\texttt{120B}), 8.33\% (Gemini), and 12.50\% (\texttt{qwen3.8-27b}) with 91.7\%--100\% IOC preservation and 5.0\% benign FSR, while clarifying the benign latency trade-off required for practical SOC deployment.
 
 \bibliographystyle{IEEEtran}
 \bibliography{references}
